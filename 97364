@@ -1,0 +1,52 @@
+# Akım — Mesajlaşma ve Sesli Sohbet
+
+İsim/şifre ile giriş yapılan, gerçek zamanlı mesajlaşma ve tarayıcı içi sesli arama (WebRTC) sunan tam çalışır bir Node.js uygulaması.
+
+## Özellikler
+- Kullanıcı adı + şifre ile kayıt/giriş (şifreler bcrypt ile hashlenir)
+- Kayıt sırasında **aynı IP adresinden veya aynı cihazdan** daha önce açılmış hesapları tespit edip uyarı gösterir
+- Socket.io ile gerçek zamanlı mesajlaşma
+- WebRTC ile tarayıcıdan tarayıcıya **sesli arama** (gelen arama ekranı, sessize alma, süre sayacı)
+- Tek servis: aynı Node süreci hem API'yi hem arayüzü sunar — telefon ve bilgisayarda tarayıcıdan aynı şekilde çalışır
+
+## Yerelde çalıştırma
+```bash
+npm install
+npm start
+```
+Sonra `http://localhost:3000` adresini açın.
+
+## Render'a deploy etme
+
+**Yöntem 1 — render.yaml ile (önerilen)**
+1. Bu klasörü bir GitHub reposuna yükleyin.
+2. Render Dashboard → **New +** → **Blueprint** → reponuzu seçin. `render.yaml` otomatik algılanır ve servis kurulur.
+
+**Yöntem 2 — manuel**
+1. Render Dashboard → **New +** → **Web Service** → reponuzu bağlayın.
+2. Ayarlar:
+   - **Build Command:** `npm install`
+   - **Start Command:** `npm start`
+   - **Environment:** Node
+3. Environment Variables kısmına ekleyin:
+   - `JWT_SECRET` → rastgele, uzun bir metin (örn. `openssl rand -hex 32` çıktısı)
+4. Deploy edin. Render size `https://akim-mesajlasma.onrender.com` gibi bir HTTPS adres verecek — WebRTC ve mikrofon erişimi için HTTPS zorunludur, Render bunu otomatik sağlar.
+
+## Önemli sınırlamalar (dürüstçe belirtilmeli)
+
+- **Veri kalıcılığı:** Hesaplar/mesajlar `data/db.json` dosyasında tutulur. Render'ın ücretsiz planında dosya sistemi **kalıcı değildir** — yeniden deploy ya da servis yeniden başlatıldığında veriler sıfırlanabilir. Kalıcı veri için Render'da bir **Persistent Disk** ekleyin (Starter plan ve üzeri) ya da bu depolamayı gerçek bir veritabanına (Postgres, Render'da ücretsiz sunulur) taşıyın.
+- **Ücretsiz plan uyku modu:** Render'ın ücretsiz web servisleri bir süre trafik almazsa uykuya geçer; ilk istek birkaç saniye gecikebilir ve bu sırada bağlı olan Socket.io/WebRTC oturumları kopabilir.
+- **Sesli arama kalitesi:** Sadece Google'ın ücretsiz STUN sunucusu kullanılıyor. Katılımcılardan biri kısıtlayıcı bir ağ/kurumsal güvenlik duvarı arkasındaysa (CGNAT vb.) bağlantı kurulamayabilir — üretim kalitesi için bir **TURN sunucusu** (örn. Twilio, Xirsys, ya da kendi coturn sunucunuz) eklenmesi gerekir.
+- **"Aynı IP" tespiti:** Render arkasında çalışırken gerçek istemci IP'si `X-Forwarded-For` başlığından okunuyor (bu artık gerçek, sunucu taraflı bir kontrol). Buna ek olarak tarayıcı parmak izi de kaydedilir; ikisi de sadece bir sinyal olarak tutulur, hesap oluşturmayı engellemez.
+
+## Proje yapısı
+```
+akim-app/
+  server.js        Express + Socket.io sunucusu, REST API, WebRTC sinyalleşme
+  db.js            Basit JSON dosya veritabanı
+  public/
+    index.html     Arayüz iskeleti
+    styles.css     Tasarım (koyu tema, Space Grotesk/Inter/JetBrains Mono)
+    app.js         İstemci mantığı: auth, mesajlaşma, WebRTC arama
+  render.yaml       Render Blueprint tanımı
+```
